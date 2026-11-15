@@ -1,4 +1,3 @@
-# makefile - builds the C-- lexical analyzer (project part 1)
 
 CC  = gcc
 LEX = flex
