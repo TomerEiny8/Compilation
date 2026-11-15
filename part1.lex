@@ -1,12 +1,5 @@
 %{
-/*
- * part1.lex - Lexical analyzer for C--
- * 046266 Compilation Methods - Project, Part 1
- *
- * Reads a C-- program from stdin and prints its tokens to stdout.
- * Whitespace and symbols are copied to the output unchanged,
- * comments are dropped, and an illegal lexeme stops the run with exit code 1.
- */
+
 #include <stdio.h>
 #include <stdlib.h>
 %}
