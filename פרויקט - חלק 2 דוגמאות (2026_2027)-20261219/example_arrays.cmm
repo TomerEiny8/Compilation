@@ -1,0 +1,18 @@
+int[3] make_values() {
+    result : int[3];
+    result[0] = 10;
+    result[1] = 20;
+    result[2] = 30;
+    return result;
+}
+
+void print_first(values : int[]) {
+    write(values[0]);
+}
+
+void main() {
+    values : int[3];
+    values = make_values();
+    print_first(values);
+    write(values[1]);
+}
