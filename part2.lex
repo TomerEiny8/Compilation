@@ -1,21 +1,28 @@
 %{
+/****************************************************************************/
 /* 046266 Compilation Methods - Project part 2                              */
-/* part2.lex - Lexical analyzer for C--.                                    */
-/* Every recognized token is turned into a parse-tree leaf (yylval) and its */
-/* token code is returned to the Bison parser (part2.y).                    */
+/* part2.lex - Lexical analyzer (Flex) for C--                              */
+/*                                                                          */
+/* Token definitions are the ones from part 1. For every token a parse tree */
+/* leaf is created and passed to the parser in yylval, and the token code   */
+/* (defined by Bison in part2.tab.h) is returned.                           */
+/****************************************************************************/
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "part2_helpers.h"
 #include "part2.tab.h"
 
-/* Leaf for a token without a value: the node type is the lexeme itself    */
-/* (keywords and one-character symbols), e.g. (<int>) or (<(>).             */
+/* Leaf of a token without a value (keyword or symbol): the node type is   */
+/* the lexeme itself, e.g. (<int>) or (<(>).                                */
 #define LEAF_NO_VALUE()      (yylval = makeNode(yytext, NULL, NULL))
 
-/* Leaf for a token with a value: node type is the token name, value is    */
-/* the lexeme, e.g. (<id,main>) or (<relop,<>).                             */
+/* Leaf of a token with a value: the node type is the token name and the   */
+/* value is the lexeme, e.g. (<id,main>) or (<relop,<>).                    */
 #define LEAF_VALUE(name)     (yylval = makeNode((name), yytext, NULL))
+
+static void makeStringLeaf(void);
 %}
 
 %option noyywrap
@@ -33,7 +40,7 @@ str         \"([^"\\\r\n]|\\[tn"])*\"
 
 %%
 
-    /* ---------- reserved words (must precede {id}) ---------- */
+    /* ---------- reserved words (listed before {id} so they win) ---------- */
 int         { LEAF_NO_VALUE(); return INT_KW;    }
 float       { LEAF_NO_VALUE(); return FLOAT_KW;  }
 void        { LEAF_NO_VALUE(); return VOID_KW;   }
@@ -46,40 +53,51 @@ then        { LEAF_NO_VALUE(); return THEN_KW;   }
 else        { LEAF_NO_VALUE(); return ELSE_KW;   }
 return      { LEAF_NO_VALUE(); return RETURN_KW; }
 
-    /* ---------- tokens carrying a value ---------- */
-{realnum}   { LEAF_VALUE("realnum");    return REALNUM;    }
+    /* ---------- tokens with a value ---------- */
+{realnum}    { LEAF_VALUE("realnum");    return REALNUM;    }
 {integernum} { LEAF_VALUE("integernum"); return INTEGERNUM; }
-{id}        { LEAF_VALUE("id");         return ID;         }
-{str}       {
-                /* value is the string without its surrounding quotes;  */
-                /* yytext is left intact for a possible error message.  */
-                char *inner = (char *)malloc(yyleng - 1);
-                memcpy(inner, yytext + 1, yyleng - 2);
-                inner[yyleng - 2] = '\0';
-                yylval = makeNode("str", inner, NULL);
-                free(inner);
-                return STR;
-            }
+{id}         { LEAF_VALUE("id");         return ID;         }
+{str}        { makeStringLeaf();         return STR;        }
 
 "=="|"<>"|"<="|">="|"<"|">" { LEAF_VALUE("relop");  return RELOP;  }
-"+"|"-"     { LEAF_VALUE("addop");  return ADDOP;  }
-"*"|"/"     { LEAF_VALUE("mulop");  return MULOP;  }
-"="         { LEAF_VALUE("assign"); return ASSIGN; }
-"&&"        { LEAF_VALUE("and");    return AND;    }
-"||"        { LEAF_VALUE("or");     return OR;     }
-"!"         { LEAF_VALUE("not");    return NOT;    }
+"+"|"-"      { LEAF_VALUE("addop");  return ADDOP;  }
+"*"|"/"      { LEAF_VALUE("mulop");  return MULOP;  }
+"="          { LEAF_VALUE("assign"); return ASSIGN; }
+"&&"         { LEAF_VALUE("and");    return AND;    }
+"||"         { LEAF_VALUE("or");     return OR;     }
+"!"          { LEAF_VALUE("not");    return NOT;    }
 
-    /* ---------- single-character symbols: token code is the char ---------- */
-{symbol}    { LEAF_NO_VALUE(); return yytext[0]; }
+    /* ---------- one-character symbols: the token code is the character ---------- */
+{symbol}     { LEAF_NO_VALUE(); return yytext[0]; }
 
-    /* ---------- ignored input ---------- */
-{whitespace} { /* skip */ }
-"#"[^\r\n]* { /* comment: ignored */ }
+    /* ---------- skipped input ---------- */
+{whitespace} { /* ignored */ }
+"#"[^\r\n]*  { /* comment until end of line - ignored */ }
 
-    /* ---------- anything else is a lexical error ---------- */
-.           {
-                printf("Lexical error: '%s' in line number %d\n", yytext, yylineno);
-                exit(1);
-            }
+    /* ---------- any other character is a lexical error ---------- */
+.            {
+                 printf("Lexical error: '%s' in line number %d\n", yytext, yylineno);
+                 exit(1);
+             }
 
 %%
+
+/* Creates the leaf of a str token. Its value is the string without the    */
+/* surrounding quotes (escape sequences are kept as written). The inner    */
+/* part is copied to a new buffer instead of changing yytext, because       */
+/* yytext is printed as is if this token causes a syntax error.            */
+static void makeStringLeaf(void)
+{
+    int innerLen = yyleng - 2;   /* lexeme length without the two quotes */
+    char *inner = (char *)malloc(innerLen + 1);
+
+    if (inner == NULL) {
+        fprintf(stderr, "Failed malloc(string value)\n");
+        exit(1);
+    }
+    memcpy(inner, yytext + 1, innerLen);
+    inner[innerLen] = '\0';
+
+    yylval = makeNode("str", inner, NULL);   /* makeNode keeps its own copy */
+    free(inner);
+}
